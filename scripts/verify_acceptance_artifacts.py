@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import re
 import sys
 from pathlib import Path
@@ -35,6 +36,14 @@ def reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
 def reject_nonfinite_constant(value: str) -> None:
     """Reject non-standard JSON NaN and Infinity values."""
     raise ValueError(f"non-finite JSON constant: {value}")
+
+
+def parse_finite_float(value: str) -> float:
+    """Reject JSON numbers that overflow the supported float range."""
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError(f"non-finite JSON number: {value}")
+    return number
 
 
 def verify_snapshot(directory: Path, sha: str, os_name: str) -> tuple[str, object]:
@@ -73,6 +82,7 @@ def verify_snapshot(directory: Path, sha: str, os_name: str) -> tuple[str, objec
             report_bytes.decode("utf-8"),
             object_pairs_hook=reject_duplicate_keys,
             parse_constant=reject_nonfinite_constant,
+            parse_float=parse_finite_float,
         )
         if not isinstance(report_data, dict):
             raise ValueError("top-level report must be a JSON object")
