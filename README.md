@@ -141,7 +141,7 @@ uv build
 ```
 
 The verifier exits nonzero if the persisted JSON is malformed, has duplicate
-keys, contains non-finite constants, or violates the required offline
+keys, contains non-finite constants or numbers overflowing the supported float range, or violates the required offline
 invariants. Keep the generated JSON alongside the candidate commit SHA and
 CI run URL as release evidence. This verifies report consistency, not the
 trustworthiness of the report producer.
