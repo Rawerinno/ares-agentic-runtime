@@ -105,14 +105,12 @@ def test_overflowing_json_numbers_rejected_during_parse(
 ) -> None:
     report = tmp_path / "overflow.json"
     for number in ("1e309", "-1e309"):
-        report.write_text('{"scenario_count":' + number + '}', encoding="utf-8")
+        report.write_text('{"scenario_count":' + number + "}", encoding="utf-8")
         assert run([str(report)]) == 1
         assert capsys.readouterr().out == "release report unreadable: ValueError\n"
 
 
-def test_excessively_nested_json_rejected(
-    tmp_path: Path, capsys: CaptureFixture[str]
-) -> None:
+def test_excessively_nested_json_rejected(tmp_path: Path, capsys: CaptureFixture[str]) -> None:
     report = tmp_path / "nested.json"
     report.write_text("[" * 10000 + "0" + "]" * 10000, encoding="utf-8")
     assert run([str(report)]) == 1
