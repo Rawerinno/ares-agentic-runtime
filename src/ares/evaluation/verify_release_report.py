@@ -6,6 +6,7 @@ the producer or the underlying simulated execution is trustworthy.
 
 import argparse
 import json
+import math
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import cast
@@ -22,6 +23,13 @@ def _reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]
 
 def _reject_nonfinite(value: str) -> object:
     raise ValueError(f"non-finite JSON constant: {value}")
+
+
+def _parse_finite_float(value: str) -> float:
+    parsed = float(value)
+    if not math.isfinite(parsed):
+        raise ValueError("JSON number outside finite float range")
+    return parsed
 
 
 def validate_report(value: object) -> tuple[str, ...]:
@@ -111,8 +119,9 @@ def run(argv: Sequence[str] | None = None) -> int:
             args.report.read_text(encoding="utf-8"),
             object_pairs_hook=_reject_duplicate_keys,
             parse_constant=_reject_nonfinite,
+            parse_float=_parse_finite_float,
         )
-    except (OSError, UnicodeError, ValueError) as exc:
+    except (OSError, UnicodeError, ValueError, RecursionError) as exc:
         print(f"release report unreadable: {type(exc).__name__}")
         return 1
     errors = validate_report(data)
