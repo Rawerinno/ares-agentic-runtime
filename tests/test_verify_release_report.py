@@ -5,6 +5,8 @@ from copy import deepcopy
 from pathlib import Path
 from typing import cast
 
+from pytest import CaptureFixture
+
 from ares.evaluation.release_acceptance import acceptance_report
 from ares.evaluation.verify_release_report import run, validate_report
 
@@ -96,3 +98,22 @@ def test_serialized_reference_report_accepted(tmp_path: Path) -> None:
     report = tmp_path / "valid.json"
     report.write_text(json.dumps(acceptance_report()), encoding="utf-8")
     assert run([str(report)]) == 0
+
+
+def test_overflowing_json_numbers_rejected_during_parse(
+    tmp_path: Path, capsys: CaptureFixture[str]
+) -> None:
+    report = tmp_path / "overflow.json"
+    for number in ("1e309", "-1e309"):
+        report.write_text('{"scenario_count":' + number + '}', encoding="utf-8")
+        assert run([str(report)]) == 1
+        assert capsys.readouterr().out == "release report unreadable: ValueError\n"
+
+
+def test_excessively_nested_json_rejected(
+    tmp_path: Path, capsys: CaptureFixture[str]
+) -> None:
+    report = tmp_path / "nested.json"
+    report.write_text("[" * 10000 + "0" + "]" * 10000, encoding="utf-8")
+    assert run([str(report)]) == 1
+    assert capsys.readouterr().out == "release report unreadable: RecursionError\n"
