@@ -182,3 +182,26 @@ def test_accepts_finite_report_numbers(tmp_path: Path) -> None:
     sidecar.write_text(json.dumps(data), encoding="utf-8")
     result = run_verifier(ubuntu, windows)
     assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize("target", ["report", "provenance"])
+def test_rejects_excessive_json_nesting(tmp_path: Path, target: str) -> None:
+    ubuntu, windows = tmp_path / "ubuntu", tmp_path / "windows"
+    write_artifact(ubuntu, "Linux")
+    write_artifact(windows, "Windows")
+    report = windows / "ares-release-acceptance.json"
+    sidecar = windows / "ares-acceptance-provenance.json"
+    depth = 10000
+    payload = '{"nested":' + "[" * depth + "0" + "]" * depth + "}"
+    if target == "report":
+        report.write_text(payload, encoding="utf-8")
+        data = json.loads(sidecar.read_text(encoding="utf-8"))
+        data["report_sha256"] = hashlib.sha256(report.read_bytes()).hexdigest()
+        sidecar.write_text(json.dumps(data), encoding="utf-8")
+    else:
+        sidecar.write_text(payload, encoding="utf-8")
+    result = run_verifier(ubuntu, windows)
+    assert result.returncode == 1
+    assert f"invalid {target} JSON" in result.stderr
+    assert "FAIL:" in result.stderr
+    assert "Traceback" not in result.stderr
