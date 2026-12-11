@@ -205,3 +205,28 @@ def test_rejects_excessive_json_nesting(tmp_path: Path, target: str) -> None:
     assert f"invalid {target} JSON" in result.stderr
     assert "FAIL:" in result.stderr
     assert "Traceback" not in result.stderr
+
+
+@pytest.mark.parametrize("target", ["report", "provenance"])
+@pytest.mark.parametrize("offset", [-1, 0, 1])
+def test_artifact_byte_limits(tmp_path: Path, target: str, offset: int) -> None:
+    ubuntu, windows = tmp_path / "ubuntu", tmp_path / "windows"
+    write_artifact(ubuntu, "Linux")
+    write_artifact(windows, "Windows")
+    report = windows / "ares-release-acceptance.json"
+    sidecar = windows / "ares-acceptance-provenance.json"
+    path, limit = (report, 16 * 1024 * 1024) if target == "report" else (sidecar, 64 * 1024)
+    original = path.read_bytes()
+    path.write_bytes(original + b" " * (limit + offset - len(original)))
+    if target == "report":
+        data = json.loads(sidecar.read_text(encoding="utf-8"))
+        data["report_sha256"] = hashlib.sha256(report.read_bytes()).hexdigest()
+        sidecar.write_text(json.dumps(data), encoding="utf-8")
+    result = run_verifier(ubuntu, windows)
+    if offset <= 0:
+        assert result.returncode == 0, result.stderr
+    else:
+        assert result.returncode == 1
+        assert f"exceeds {limit} byte limit" in result.stderr
+        assert "FAIL:" in result.stderr
+        assert "Traceback" not in result.stderr
