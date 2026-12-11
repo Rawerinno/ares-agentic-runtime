@@ -5,6 +5,7 @@ Usage:
         --ubuntu path/to/ubuntu --windows path/to/windows
 The directories must contain the two *extracted* JSON files from each CI artifact.
 This verifies provenance/integrity only, not the report's semantic invariants.
+Input limits: 16 MiB per report and 64 KiB per provenance file.
 """
 
 from __future__ import annotations
@@ -19,6 +20,8 @@ from pathlib import Path
 
 REPORT = "ares-release-acceptance.json"
 PROVENANCE = "ares-acceptance-provenance.json"
+MAX_REPORT_BYTES = 16 * 1024 * 1024
+MAX_PROVENANCE_BYTES = 64 * 1024
 EXPECTED_OS = {"ubuntu": "Linux", "windows": "Windows"}
 EXPECTED_FIELDS = {"commit_sha", "event", "runner_os", "report_sha256", "report_file"}
 
@@ -46,6 +49,15 @@ def parse_finite_float(value: str) -> float:
     return number
 
 
+def read_bounded(path: Path, limit: int) -> bytes:
+    """Reject oversized inputs without reading the entire file into memory."""
+    with path.open("rb") as stream:
+        data = stream.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError(f"{path}: exceeds {limit} byte limit")
+    return data
+
+
 def verify_snapshot(directory: Path, sha: str, os_name: str) -> tuple[str, object]:
     """Return the digest and parsed report from the same immutable bytes."""
     report = directory / REPORT
@@ -54,7 +66,8 @@ def verify_snapshot(directory: Path, sha: str, os_name: str) -> tuple[str, objec
         raise ValueError(f"{directory}: missing report or provenance JSON")
     try:
         data = json.loads(
-            provenance.read_text(encoding="utf-8"), object_pairs_hook=reject_duplicate_keys
+            read_bounded(provenance, MAX_PROVENANCE_BYTES).decode("utf-8"),
+            object_pairs_hook=reject_duplicate_keys,
         )
     except (OSError, UnicodeError, ValueError, RecursionError) as exc:
         raise ValueError(f"{directory}: invalid provenance JSON: {exc}") from exc
@@ -69,7 +82,7 @@ def verify_snapshot(directory: Path, sha: str, os_name: str) -> tuple[str, objec
     for field, value in expected.items():
         if data[field] != value:
             raise ValueError(f"{directory}: {field} mismatch")
-    report_bytes = report.read_bytes()
+    report_bytes = read_bounded(report, MAX_REPORT_BYTES)
     digest = hashlib.sha256(report_bytes).hexdigest()
     if (
         not isinstance(data["report_sha256"], str)
