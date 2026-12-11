@@ -111,16 +111,17 @@ import json
 import sys
 from pathlib import Path
 from check_release_bundle import check
+import verify_acceptance_artifacts as verifier
 
 folder = Path(sys.argv[1])
 sha = sys.argv[2]
 target = folder / "ares-release-acceptance.json"
-original = Path.read_bytes
+original = verifier.read_bounded
 calls = 0
 
-def read_bytes(path):
+def read_bytes(path, limit):
     global calls
-    data = original(path)
+    data = original(path, limit)
     if path == target:
         calls += 1
         changed = json.loads(data)
@@ -128,7 +129,7 @@ def read_bytes(path):
         target.write_text(json.dumps(changed), encoding="utf-8")
     return data
 
-Path.read_bytes = read_bytes
+verifier.read_bounded = read_bytes
 try:
     check(folder, sha, "ubuntu")
 except ValueError:
