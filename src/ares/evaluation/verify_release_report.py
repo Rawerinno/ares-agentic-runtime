@@ -11,7 +11,6 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import cast
 
-
 MAX_REPORT_BYTES = 16 * 1024 * 1024
 
 
