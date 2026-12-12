@@ -179,3 +179,5 @@ results explicitly as *not run*; do not substitute synthetic measurements.
 ## Architecture
 
 The initial system architecture is documented in [`docs/architecture.md`](docs/architecture.md). Significant technical decisions are recorded as ADRs under [`docs/decisions/`](docs/decisions/).
+
+The standalone `verify_release_report` command rejects reports larger than 16 MiB before UTF-8 decoding or JSON parsing. This bounds input reads; it does not establish producer authenticity or hardware safety.

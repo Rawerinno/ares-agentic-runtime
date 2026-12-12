@@ -8,7 +8,7 @@ from typing import cast
 from pytest import CaptureFixture
 
 from ares.evaluation.release_acceptance import acceptance_report
-from ares.evaluation.verify_release_report import run, validate_report
+from ares.evaluation.verify_release_report import MAX_REPORT_BYTES, run, validate_report
 
 
 def test_valid_reference_report() -> None:
@@ -115,3 +115,23 @@ def test_excessively_nested_json_rejected(tmp_path: Path, capsys: CaptureFixture
     report.write_text("[" * 10000 + "0" + "]" * 10000, encoding="utf-8")
     assert run([str(report)]) == 1
     assert capsys.readouterr().out == "release report unreadable: RecursionError\n"
+
+
+def test_report_byte_limit(tmp_path: Path, capsys: CaptureFixture[str]) -> None:
+    report = tmp_path / "bounded.json"
+    payload = json.dumps(acceptance_report()).encode("utf-8")
+    for size in (MAX_REPORT_BYTES - 1, MAX_REPORT_BYTES, MAX_REPORT_BYTES + 1):
+        report.write_bytes(payload + b" " * (size - len(payload)))
+        assert run([str(report)]) == int(size > MAX_REPORT_BYTES)
+        output = capsys.readouterr().out
+        if size > MAX_REPORT_BYTES:
+            assert output == "release report rejected: byte limit exceeded\n"
+
+
+def test_oversized_invalid_utf8_rejected_before_decode(
+    tmp_path: Path, capsys: CaptureFixture[str]
+) -> None:
+    report = tmp_path / "oversized.json"
+    report.write_bytes(b"\xff" * (MAX_REPORT_BYTES + 1))
+    assert run([str(report)]) == 1
+    assert capsys.readouterr().out == "release report rejected: byte limit exceeded\n"

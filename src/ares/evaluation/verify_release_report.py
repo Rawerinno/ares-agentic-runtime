@@ -12,6 +12,9 @@ from pathlib import Path
 from typing import cast
 
 
+MAX_REPORT_BYTES = 16 * 1024 * 1024
+
+
 def _reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
     result: dict[str, object] = {}
     for key, value in pairs:
@@ -115,8 +118,13 @@ def run(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("report", type=Path)
     args = parser.parse_args(argv)
     try:
+        with args.report.open("rb") as stream:
+            raw = stream.read(MAX_REPORT_BYTES + 1)
+        if len(raw) > MAX_REPORT_BYTES:
+            print("release report rejected: byte limit exceeded")
+            return 1
         data = json.loads(
-            args.report.read_text(encoding="utf-8"),
+            raw.decode("utf-8"),
             object_pairs_hook=_reject_duplicate_keys,
             parse_constant=_reject_nonfinite,
             parse_float=_parse_finite_float,
