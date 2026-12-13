@@ -30,6 +30,8 @@ class Decision:
             raise DecisionError("Unknown decision kind")
         if type(self.assessment_severity) is not Severity:
             raise DecisionError("Unknown severity")
+        if type(self.rationale) is not str:
+            raise DecisionError("Rationale must be a string")
         if not self.rationale.strip() or len(self.rationale) > 1000:
             raise DecisionError("Rationale must be 1..1000 nonblank characters")
 
