@@ -115,7 +115,7 @@ def test_severity_specific_policy_rejects_extra_or_missing_escalation(
 
 
 class HostileRationale(str):
-    def strip(self, *args: str) -> str:
+    def strip(self, chars: str | None = None, /) -> str:
         raise AssertionError("Untrusted method must not run")
 
 
