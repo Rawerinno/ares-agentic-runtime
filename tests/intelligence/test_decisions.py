@@ -3,6 +3,7 @@
 import pytest
 
 from ares.intelligence import DecisionError, ProposalEngine
+from ares.intelligence.decisions import Decision, DecisionKind
 from ares.simulation import DeviceSnapshot
 from ares.supervisor import Assessment, Severity
 
@@ -111,3 +112,25 @@ def test_severity_specific_policy_rejects_extra_or_missing_escalation(
 ) -> None:
     with pytest.raises(DecisionError, match="deterministic policy"):
         ProposalEngine(FakeModel(payload(kind, severity.value))).propose(observation(severity))
+
+
+class HostileRationale(str):
+    def strip(self, *args: str) -> str:
+        raise AssertionError("Untrusted method must not run")
+
+
+@pytest.mark.parametrize("reason", [None, 1, True, [], {}, HostileRationale("ok")])
+def test_direct_decision_rejects_non_plain_string(reason: object) -> None:
+    with pytest.raises(DecisionError, match="Rationale must be a string"):
+        Decision(DecisionKind.OBSERVE, reason, Severity.NORMAL)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("reason", ["", " ", "x" * 1001])
+def test_direct_decision_rejects_invalid_string(reason: str) -> None:
+    with pytest.raises(DecisionError, match="nonblank characters"):
+        Decision(DecisionKind.OBSERVE, reason, Severity.NORMAL)
+
+
+@pytest.mark.parametrize("reason", ["x", "x" * 1000])
+def test_direct_decision_accepts_valid_string(reason: str) -> None:
+    assert Decision(DecisionKind.OBSERVE, reason, Severity.NORMAL).rationale == reason
