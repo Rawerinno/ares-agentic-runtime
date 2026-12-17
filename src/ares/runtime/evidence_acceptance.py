@@ -142,7 +142,8 @@ def run(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="ARES temporal evidence investigator acceptance")
     parser.add_argument("--live", action="store_true")
     parser.add_argument(
-        "--strict-model", action="store_true",
+        "--strict-model",
+        action="store_true",
         help="Require every advisory proposal to be accepted and zero model errors",
     )
     parser.add_argument("--model", default="llama3.2:3b")
