@@ -181,3 +181,17 @@ results explicitly as *not run*; do not substitute synthetic measurements.
 The initial system architecture is documented in [`docs/architecture.md`](docs/architecture.md). Significant technical decisions are recorded as ADRs under [`docs/decisions/`](docs/decisions/).
 
 The standalone `verify_release_report` command rejects reports larger than 16 MiB before UTF-8 decoding or JSON parsing. This bounds input reads; it does not establish producer authenticity or hardware safety.
+
+### Strict evidence-advisor acceptance
+
+```powershell
+uv run python -m ares.runtime.evidence_acceptance --live --strict-model
+```
+
+The optional `--strict-model` flag returns a nonzero exit status unless all
+synthetic evidence cases are correct, every advisory proposal is accepted,
+and no model exceptions occur. The JSON report is still written on failure.
+Without the flag, the exit status continues to measure deterministic evidence
+correctness only. Offline strict mode checks the reference advisor, not Ollama.
+Neither mode grants model authority or enables device actions; passing is not
+proof of physical safety or general model reliability.
