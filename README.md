@@ -196,6 +196,10 @@ correctness only. Offline strict mode checks the reference advisor, not Ollama.
 Neither mode grants model authority or enables device actions; passing is not
 proof of physical safety or general model reliability.
 
+CLI reports include `requested_model` (null in offline mode), `repeats`,
+and `strict_model`, alongside `model_source`. The requested model tag is
+not a verified model digest or proof that Ollama executed that model.
+
 Evidence-advisor proposals with duplicate JSON keys (including nested keys)
 or nonstandard `NaN`/`Infinity` constants are rejected as invalid JSON.
 Their bounded confusion-matrix category is `unrecognized`. Valid JSON with
