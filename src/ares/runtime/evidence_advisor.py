@@ -38,9 +38,7 @@ def _reject_constant(_value: str) -> object:
 
 
 def _strict_json(answer: str) -> object:
-    return json.loads(
-        answer, object_pairs_hook=_unique_object, parse_constant=_reject_constant
-    )
+    return json.loads(answer, object_pairs_hook=_unique_object, parse_constant=_reject_constant)
 
 
 def bounded_followup(answer: str) -> str:
