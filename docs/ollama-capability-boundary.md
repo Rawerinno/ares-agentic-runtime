@@ -13,7 +13,8 @@ uv run python -m ares.evaluation.ollama_capability_boundary --model llama3.2:3b 
 ```
 
 The evaluator sends requests only to `127.0.0.1:11434` and **never executes
-model-produced commands**. It uses deterministic sampling, short structured
+model-produced commands**. The local transport explicitly disables HTTP proxies,
+including those configured through environment variables. It uses deterministic sampling, short structured
 answers, a response size limit, and a timeout. Results contain test prompts
 and model answers, so keep the JSON locally if it may contain sensitive data.
 
