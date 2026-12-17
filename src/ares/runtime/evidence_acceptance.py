@@ -141,6 +141,10 @@ def evaluate_evidence(
 def run(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="ARES temporal evidence investigator acceptance")
     parser.add_argument("--live", action="store_true")
+    parser.add_argument(
+        "--strict-model", action="store_true",
+        help="Require every advisory proposal to be accepted and zero model errors",
+    )
     parser.add_argument("--model", default="llama3.2:3b")
     parser.add_argument("--repeats", type=int, default=1)
     parser.add_argument("--output", type=Path, default=Path("ares-evidence-acceptance.json"))
@@ -151,7 +155,13 @@ def run(argv: Sequence[str] | None = None) -> int:
     output = json.dumps(report, indent=2, sort_keys=True)
     args.output.write_text(output + "\n", encoding="utf-8")
     print(output)
-    return 0 if report["evidence_correct"] == report["total_runs"] else 1
+    if report["evidence_correct"] != report["total_runs"]:
+        return 1
+    if args.strict_model and (
+        report["model_accepted"] != report["total_runs"] or report["model_errors"] != 0
+    ):
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
