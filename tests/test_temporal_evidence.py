@@ -173,3 +173,20 @@ def test_risk_overlay_does_not_accept_aggressive_model_followup() -> None:
     assert report["model_accepted"] == 1
     assert report["risk_counts"] == {"normal": 1, "warning": 2, "critical": 6}
     assert report["device_actions"] == "disabled"
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        '{"followup":"inspect_thermal_system","followup":"collect_more_samples"}',
+        '{"followup":"collect_more_samples","followup":"collect_more_samples"}',
+        '{"followup":"collect_more_samples","extra":{"x":1,"x":2}}',
+        '{"followup":"collect_more_samples","extra":NaN}',
+        '{"followup":"collect_more_samples","extra":Infinity}',
+        '{"followup":"collect_more_samples","extra":-Infinity}',
+    ],
+)
+def test_ambiguous_json_is_rejected_by_both_parsers(answer: str) -> None:
+    report = analyze_evidence([EvidenceReading(0, 85.0)])
+    assert parse_followup(answer, report) == (False, "invalid_json")
+    assert bounded_followup(answer) == "unrecognized"
