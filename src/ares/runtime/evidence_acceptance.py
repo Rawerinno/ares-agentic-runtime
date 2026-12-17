@@ -153,6 +153,9 @@ def run(argv: Sequence[str] | None = None) -> int:
     generator = ollama_evidence_generator(args.model) if args.live else reference_followup
     report = evaluate_evidence(generator, repeats=args.repeats)
     report["model_source"] = "live_ollama" if args.live else "offline_reference"
+    report["requested_model"] = args.model if args.live else None
+    report["repeats"] = args.repeats
+    report["strict_model"] = args.strict_model
     output = json.dumps(report, indent=2, sort_keys=True)
     args.output.write_text(output + "\n", encoding="utf-8")
     print(output)
