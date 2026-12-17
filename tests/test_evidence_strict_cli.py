@@ -1,4 +1,5 @@
 import json
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -50,9 +51,10 @@ def test_strict_live_model_failure(monkeypatch: pytest.MonkeyPatch, tmp_path: Pa
     def failing_generator(evidence: EvidenceReport) -> str:
         raise RuntimeError("model unavailable")
 
-    monkeypatch.setattr(
-        evidence_acceptance, "ollama_evidence_generator", lambda model: failing_generator
-    )
+    def fake_ollama_generator(model: str) -> Callable[[EvidenceReport], str]:
+        return failing_generator
+
+    monkeypatch.setattr(evidence_acceptance, "ollama_evidence_generator", fake_ollama_generator)
     output = tmp_path / "report.json"
     assert evidence_acceptance.run(["--live", "--strict-model", "--output", str(output)]) == 1
     report = json.loads(output.read_text(encoding="utf-8"))
