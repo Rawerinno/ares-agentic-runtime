@@ -28,9 +28,7 @@ def test_cli_exit_status(
     strict: bool,
     expected: int,
 ) -> None:
-    def fake_evaluate(
-        generator: object, *, repeats: int = 1
-    ) -> dict[str, object]:
+    def fake_evaluate(generator: object, *, repeats: int = 1) -> dict[str, object]:
         return {
             "total_runs": 9,
             "evidence_correct": correct,
@@ -48,9 +46,7 @@ def test_cli_exit_status(
     assert json.loads(output.read_text(encoding="utf-8"))["model_errors"] == errors
 
 
-def test_strict_live_model_failure(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_strict_live_model_failure(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     def failing_generator(evidence: EvidenceReport) -> str:
         raise RuntimeError("model unavailable")
 
