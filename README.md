@@ -195,3 +195,9 @@ Without the flag, the exit status continues to measure deterministic evidence
 correctness only. Offline strict mode checks the reference advisor, not Ollama.
 Neither mode grants model authority or enables device actions; passing is not
 proof of physical safety or general model reliability.
+
+Evidence-advisor proposals with duplicate JSON keys (including nested keys)
+or nonstandard `NaN`/`Infinity` constants are rejected as invalid JSON.
+Their bounded confusion-matrix category is `unrecognized`. Valid JSON with
+extra fields remains ineligible for acceptance, even if its allowlisted
+follow-up can be counted for diagnostic metrics.

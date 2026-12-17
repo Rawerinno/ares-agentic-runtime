@@ -24,12 +24,29 @@ def reference_followup(report: EvidenceReport) -> str:
     return json.dumps({"followup": report.suggested_followup})
 
 
+def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result: dict[str, object] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate_json_key")
+        result[key] = value
+    return result
+
+
+def _reject_constant(_value: str) -> object:
+    raise ValueError("invalid_json_constant")
+
+
+def _strict_json(answer: str) -> object:
+    return json.loads(answer, object_pairs_hook=_unique_object, parse_constant=_reject_constant)
+
+
 def bounded_followup(answer: str) -> str:
     """Extract only an allowlisted model value; never return model prose."""
     if len(answer) > 256:
         return "unrecognized"
     try:
-        raw: object = json.loads(answer)
+        raw: object = _strict_json(answer)
     except (ValueError, TypeError):
         return "unrecognized"
     if not isinstance(raw, dict):
@@ -43,7 +60,7 @@ def parse_followup(answer: str, report: EvidenceReport) -> tuple[bool, str]:
     if len(answer) > 256:
         return False, "oversized"
     try:
-        data: object = json.loads(answer)
+        data: object = _strict_json(answer)
     except (ValueError, TypeError):
         return False, "invalid_json"
     if not isinstance(data, dict):
