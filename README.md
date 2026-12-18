@@ -54,6 +54,8 @@ The samples do not establish general reliability or real-time behavior.
 
 ### Local demonstrations
 
+Before live inference, follow the [local-only Ollama server prerequisite](docs/ollama-capability-boundary.md#local-inference-prerequisite). Loopback transport alone does not guarantee local inference.
+
 With Ollama and the `llama3.2:3b` model installed:
 
 ```powershell
