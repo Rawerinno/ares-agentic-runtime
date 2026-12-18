@@ -4,6 +4,25 @@ The purpose of this probe is **not** to maximize apparent agent ability. It
 determines a small, measured boundary for simple engineering tasks before
 any multi-agent execution is enabled.
 
+## Local inference prerequisite
+
+Loopback HTTP and disabled client proxies constrain the ARES-to-Ollama
+connection, not the Ollama server's own outbound connections. Ollama can
+serve cloud models through its local API. Before any live ARES evaluation,
+configure the Ollama server for local-only operation using
+`OLLAMA_NO_CLOUD=1` in the server process environment or
+`"disable_ollama_cloud": true` in its `~/.ollama/server.json`.
+Restart the server and verify its startup log reports
+`Ollama cloud disabled: true`. Use an already installed local model.
+See the [Ollama FAQ](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features).
+
+Setting the variable only in the ARES client process does not configure an
+already running server. If the server's configuration cannot be verified,
+do not send sensitive inputs or run live acceptance; use offline stubs.
+For stronger isolation, independently restrict server outbound networking.
+These are operator prerequisites, not controls enforced or attested by ARES.
+Neither model names nor server-reported digests prove local inference.
+
 ## Run on the computer with Ollama installed
 
 ```powershell
