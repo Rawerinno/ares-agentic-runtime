@@ -21,7 +21,11 @@ already running server. If the server's configuration cannot be verified,
 do not send sensitive inputs or run live acceptance; use offline stubs.
 For stronger isolation, independently restrict server outbound networking.
 These are operator prerequisites, not controls enforced or attested by ARES.
-Neither model names nor server-reported digests prove local inference.
+The transport rejects explicit cloud selectors (`:cloud`, `:size:cloud`,
+`:cloud:size`, and legacy `:size-cloud`) before sending generation requests.
+This is defense in depth, not a guarantee: aliases and server behavior are
+not attested by this check. Neither model names nor server-reported digests
+prove local inference.
 
 ## Run on the computer with Ollama installed
 
