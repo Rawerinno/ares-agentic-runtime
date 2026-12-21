@@ -1,6 +1,7 @@
 """Local-only Ollama transport with bounded reads and a real socket timeout."""
 
 import ipaddress
+import json
 from time import monotonic
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPHandler, HTTPRedirectHandler, ProxyHandler, Request, build_opener
@@ -37,6 +38,19 @@ class OllamaLocalTransport:
         The monotonic budget is checked between reads and on completion.
         A blocking urllib read may overrun it; this is not a hard deadline.
         """
+        # Reject explicit cloud selectors before any HTTP request is made.
+        try:
+            request_data = json.loads(payload)
+        except (ValueError, RecursionError) as exc:
+            raise ProviderTransportError("ollama_invalid_payload") from exc
+        if not isinstance(request_data, dict):
+            raise ProviderTransportError("ollama_invalid_payload")
+        model = request_data.get("model")
+        if not isinstance(model, str) or not model.strip():
+            raise ProviderTransportError("ollama_invalid_payload")
+        selectors = model.strip().lower().rsplit("/", 1)[-1].split(":")
+        if any(tag == "cloud" or tag.endswith("-cloud") for tag in selectors[1:]):
+            raise ProviderTransportError("ollama_cloud_model_rejected")
         deadline = monotonic() + limits.timeout_seconds
         req = Request(
             self._url,
