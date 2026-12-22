@@ -23,6 +23,8 @@ For stronger isolation, independently restrict server outbound networking.
 These are operator prerequisites, not controls enforced or attested by ARES.
 The transport rejects explicit cloud selectors (`:cloud`, `:size:cloud`,
 `:cloud:size`, and legacy `:size-cloud`) before sending generation requests.
+Requests with duplicate JSON object keys, including nested objects, are
+also rejected before HTTP transmission to avoid ambiguous interpretation.
 This is defense in depth, not a guarantee: aliases and server behavior are
 not attested by this check. Neither model names nor server-reported digests
 prove local inference.
