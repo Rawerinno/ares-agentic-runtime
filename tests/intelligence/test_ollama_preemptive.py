@@ -36,9 +36,7 @@ def test_preemptive_transport_terminates_slow_request() -> None:
         transport = PreemptiveOllamaTransport(port=port)
         started = monotonic()
         with pytest.raises(ProviderTransportError, match="deadline_exceeded"):
-            transport.request(
-                b'{"model":"llama3.2:3b"}', limits=RequestLimits(timeout_seconds=0.4)
-            )
+            transport.request(b'{"model":"llama3.2:3b"}', limits=RequestLimits(timeout_seconds=0.4))
         assert monotonic() - started < 1.4
     finally:
         server.shutdown()
