@@ -260,7 +260,9 @@ def test_metadata_consumes_generation_budget(monkeypatch: pytest.MonkeyPatch) ->
             clock = 2.0
             return b'{"models":[{"name":"llama3.2:3b"}]}'
 
-    def open_metadata(self: object, req: object, *args: object, **kwargs: object) -> MetadataResponse:
+    def open_metadata(
+        self: object, req: object, *args: object, **kwargs: object
+    ) -> MetadataResponse:
         from urllib.request import Request
 
         assert isinstance(req, Request)
