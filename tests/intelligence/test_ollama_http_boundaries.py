@@ -164,7 +164,7 @@ def test_invalid_payload_rejected_before_http(payload: bytes) -> None:
         b'{"model":"gemma4:cloud","model":"llama3.2:3b"}',
         b'{"model":"llama3.2:3b","model":"gemma4:cloud"}',
         b'{"model":"llama3.2:3b","model":"llama3.2:3b"}',
-        br'{"model":"llama3.2:3b","\u006dodel":"llama3.2:3b"}',
+        rb'{"model":"llama3.2:3b","\u006dodel":"llama3.2:3b"}',
         b'{"model":"llama3.2:3b","options":{"seed":1,"seed":2}}',
     ],
 )
