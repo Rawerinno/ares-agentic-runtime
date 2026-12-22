@@ -210,6 +210,16 @@ def test_duplicate_json_keys_rejected_before_http(
             "ollama_model_not_verified",
         ),
     ],
+    ids=[
+        "missing-model",
+        "invalid-model-list",
+        "inconsistent-identity",
+        "oversized-metadata",
+        "duplicate-json-key",
+        "remote-host",
+        "remote-model",
+        "ambiguous-model",
+    ],
 )
 def test_metadata_rejection_prevents_prompt(metadata: bytes, error: str) -> None:
     posts: list[str] = []
