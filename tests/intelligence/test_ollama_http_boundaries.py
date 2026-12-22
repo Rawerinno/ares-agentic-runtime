@@ -68,14 +68,17 @@ def test_local_http_fail_closed(scenario: str, expected: str | None) -> None:
         assert isinstance(port, int)
         transport = OllamaLocalTransport(port=port)
         if expected is None:
-            assert transport.request(b'{"model":"llama3.2:3b"}', limits=RequestLimits(max_response_bytes=64)) == (
-                b"partial" if scenario == "partial" else b"ok"
+            result = transport.request(
+                b'{"model":"llama3.2:3b"}', limits=RequestLimits(max_response_bytes=64)
             )
+            assert result == (b"partial" if scenario == "partial" else b"ok")
         else:
             # Windows can abort an oversized response before it is fully read.
             # Both outcomes are fail-closed; neither returns untrusted bytes.
             with pytest.raises(ProviderTransportError, match=expected):
-                transport.request(b'{"model":"llama3.2:3b"}', limits=RequestLimits(max_response_bytes=64))
+                transport.request(
+                    b'{"model":"llama3.2:3b"}', limits=RequestLimits(max_response_bytes=64)
+                )
     finally:
         server.shutdown()
         worker.join(timeout=5)
@@ -145,11 +148,11 @@ def test_elapsed_budget_rejects_slow_partial_response() -> None:
 )
 def test_explicit_cloud_rejected_before_http(payload: bytes) -> None:
     transport = OllamaLocalTransport()
-    with pytest.raises(ProviderTransportError, match="^ollama_cloud_model_rejected$"):
+    with pytest.raises(ProviderTransportError, match=r"^ollama_cloud_model_rejected$"):
         transport.request(payload, limits=RequestLimits())
 
 
 @pytest.mark.parametrize("payload", [b"{}", b"[]", b"invalid", b'{"model":null}'])
 def test_invalid_payload_rejected_before_http(payload: bytes) -> None:
-    with pytest.raises(ProviderTransportError, match="^ollama_invalid_payload$"):
+    with pytest.raises(ProviderTransportError, match=r"^ollama_invalid_payload$"):
         OllamaLocalTransport().request(payload, limits=RequestLimits())
