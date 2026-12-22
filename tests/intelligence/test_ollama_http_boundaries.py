@@ -156,3 +156,24 @@ def test_explicit_cloud_rejected_before_http(payload: bytes) -> None:
 def test_invalid_payload_rejected_before_http(payload: bytes) -> None:
     with pytest.raises(ProviderTransportError, match=r"^ollama_invalid_payload$"):
         OllamaLocalTransport().request(payload, limits=RequestLimits())
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        b'{"model":"gemma4:cloud","model":"llama3.2:3b"}',
+        b'{"model":"llama3.2:3b","model":"gemma4:cloud"}',
+        b'{"model":"llama3.2:3b","model":"llama3.2:3b"}',
+        rb'{"model":"llama3.2:3b","\u006dodel":"llama3.2:3b"}',
+        b'{"model":"llama3.2:3b","options":{"seed":1,"seed":2}}',
+    ],
+)
+def test_duplicate_json_keys_rejected_before_http(
+    payload: bytes, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def unexpected_open(*args: object, **kwargs: object) -> None:
+        pytest.fail("invalid payload reached HTTP")
+
+    monkeypatch.setattr("urllib.request.OpenerDirector.open", unexpected_open)
+    with pytest.raises(ProviderTransportError, match=r"^ollama_invalid_payload$"):
+        OllamaLocalTransport().request(payload, limits=RequestLimits())
