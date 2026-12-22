@@ -12,6 +12,13 @@ from ares.intelligence.transport import ProviderTransportError, RequestLimits
 
 
 class Endpoint(BaseHTTPRequestHandler):
+    def do_GET(self) -> None:
+        payload = b'{"models":[{"name":"llama3.2:3b","model":"llama3.2:3b"}]}'
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
+
     def do_POST(self) -> None:
         if self.path == "/api/generate":
             sleep(1.5)
