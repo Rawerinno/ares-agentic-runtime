@@ -36,7 +36,9 @@ def test_preemptive_transport_terminates_slow_request() -> None:
         transport = PreemptiveOllamaTransport(port=port)
         started = monotonic()
         with pytest.raises(ProviderTransportError, match="deadline_exceeded"):
-            transport.request(b"{}", limits=RequestLimits(timeout_seconds=0.4))
+            transport.request(
+                b'{"model":"llama3.2:3b"}', limits=RequestLimits(timeout_seconds=0.4)
+            )
         assert monotonic() - started < 1.4
     finally:
         server.shutdown()
@@ -65,7 +67,7 @@ def test_preemptive_transport_accepts_fast_local_response() -> None:
         port = server.server_address[1]
         assert isinstance(port, int)
         result = PreemptiveOllamaTransport(port=port).request(
-            b"{}", limits=RequestLimits(timeout_seconds=5.0)
+            b'{"model":"llama3.2:3b"}', limits=RequestLimits(timeout_seconds=5.0)
         )
         assert result == b"ok"
     finally:
