@@ -142,3 +142,13 @@ memory pressure and may be slower when Ollama serializes requests. The two
 modes run in a fixed order and can be affected by model warm-up, caching
 and hardware thermal conditions. If either mode produces wrong answers,
 do not use its speedup as a reason to enable concurrency.
+
+### Model metadata preflight
+
+Before sending a generation payload, the local HTTP transport requests `/api/tags`
+without the prompt. It requires exactly one matching model name and rejects nonempty
+remote metadata, malformed JSON and missing or ambiguous matches. Use the exact
+installed model tag. Metadata reads are capped at 1 MiB and share the generation
+time budget. This is defense in depth, not proof of local inference: a server can
+misreport metadata or change models between requests. Disable Ollama cloud features
+and restrict server network egress independently. Device actions remain disabled.
