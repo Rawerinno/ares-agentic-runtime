@@ -10,6 +10,15 @@ from urllib.request import HTTPHandler, HTTPRedirectHandler, ProxyHandler, Reque
 from ares.intelligence.transport import ProviderTransportError, RequestLimits
 
 
+def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result: dict[str, object] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate JSON object key")
+        result[key] = value
+    return result
+
+
 class _RejectRedirects(HTTPRedirectHandler):
     def redirect_request(  # type: ignore[override]
         self, req: Request, fp: object, code: int, msg: str, headers: object, newurl: str
@@ -41,7 +50,7 @@ class OllamaLocalTransport:
         """
         # Reject explicit cloud selectors before any HTTP request is made.
         try:
-            request_data = json.loads(payload)
+            request_data = json.loads(payload, object_pairs_hook=_unique_object)
         except (ValueError, RecursionError) as exc:
             raise ProviderTransportError("ollama_invalid_payload") from exc
         if not isinstance(request_data, dict):
