@@ -14,6 +14,13 @@ from ares.intelligence.transport import ProviderTransportError, RequestLimits
 class Handler(BaseHTTPRequestHandler):
     scenario: ClassVar[str] = "normal"
 
+    def do_GET(self) -> None:
+        payload = b'{"models":[{"name":"llama3.2:3b","model":"llama3.2:3b"}]}'
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
+
     def do_POST(self) -> None:
         body = b"ok"
         status = 200
@@ -177,3 +184,54 @@ def test_duplicate_json_keys_rejected_before_http(
     monkeypatch.setattr("urllib.request.OpenerDirector.open", unexpected_open)
     with pytest.raises(ProviderTransportError, match=r"^ollama_invalid_payload$"):
         OllamaLocalTransport().request(payload, limits=RequestLimits())
+
+
+@pytest.mark.parametrize(
+    ("metadata", "error"),
+    [
+        (b'{"models":[]}', "ollama_model_not_verified"),
+        (b'{"models":null}', "ollama_invalid_metadata"),
+        (b'{"models":[],"models":[]}', "ollama_invalid_metadata"),
+        (
+            b'{"models":[{"name":"llama3.2:3b","remote_host":"https://example.invalid"}]}',
+            "ollama_cloud_model_rejected",
+        ),
+        (
+            b'{"models":[{"name":"llama3.2:3b","remote_model":"remote"}]}',
+            "ollama_cloud_model_rejected",
+        ),
+        (
+            b'{"models":[{"name":"llama3.2:3b"},{"name":"llama3.2:3b"}]}',
+            "ollama_model_not_verified",
+        ),
+    ],
+)
+def test_metadata_rejection_prevents_prompt(metadata: bytes, error: str) -> None:
+    posts: list[str] = []
+
+    class MetadataHandler(Handler):
+        def do_GET(self) -> None:
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(metadata)))
+            self.end_headers()
+            self.wfile.write(metadata)
+
+        def do_POST(self) -> None:
+            posts.append(self.path)
+            super().do_POST()
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), MetadataHandler)
+    worker = Thread(target=server.serve_forever, daemon=True)
+    worker.start()
+    try:
+        port = server.server_address[1]
+        assert isinstance(port, int)
+        with pytest.raises(ProviderTransportError, match=error):
+            OllamaLocalTransport(port=port).request(
+                b'{"model":"llama3.2:3b","prompt":"private"}', limits=RequestLimits()
+            )
+        assert not posts
+    finally:
+        server.shutdown()
+        worker.join(timeout=5)
+        server.server_close()
