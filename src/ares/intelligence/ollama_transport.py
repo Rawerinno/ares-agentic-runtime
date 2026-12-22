@@ -3,6 +3,7 @@
 import ipaddress
 import json
 from time import monotonic
+from typing import cast
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPHandler, HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
@@ -45,7 +46,7 @@ class OllamaLocalTransport:
             raise ProviderTransportError("ollama_invalid_payload") from exc
         if not isinstance(request_data, dict):
             raise ProviderTransportError("ollama_invalid_payload")
-        model = request_data.get("model")
+        model = cast(dict[str, object], request_data).get("model")
         if not isinstance(model, str) or not model.strip():
             raise ProviderTransportError("ollama_invalid_payload")
         selectors = model.strip().lower().rsplit("/", 1)[-1].split(":")
