@@ -68,14 +68,17 @@ def test_local_http_fail_closed(scenario: str, expected: str | None) -> None:
         assert isinstance(port, int)
         transport = OllamaLocalTransport(port=port)
         if expected is None:
-            assert transport.request(b"{}", limits=RequestLimits(max_response_bytes=64)) == (
-                b"partial" if scenario == "partial" else b"ok"
+            result = transport.request(
+                b'{"model":"llama3.2:3b"}', limits=RequestLimits(max_response_bytes=64)
             )
+            assert result == (b"partial" if scenario == "partial" else b"ok")
         else:
             # Windows can abort an oversized response before it is fully read.
             # Both outcomes are fail-closed; neither returns untrusted bytes.
             with pytest.raises(ProviderTransportError, match=expected):
-                transport.request(b"{}", limits=RequestLimits(max_response_bytes=64))
+                transport.request(
+                    b'{"model":"llama3.2:3b"}', limits=RequestLimits(max_response_bytes=64)
+                )
     finally:
         server.shutdown()
         worker.join(timeout=5)
@@ -105,7 +108,7 @@ def test_silent_body_exceeding_budget_rejected() -> None:
             ProviderTransportError, match=r"^ollama_(connection_failed|deadline_exceeded)$"
         ):
             OllamaLocalTransport(port=port).request(
-                b"{}", limits=RequestLimits(timeout_seconds=0.02)
+                b'{"model":"llama3.2:3b"}', limits=RequestLimits(timeout_seconds=0.02)
             )
     finally:
         server.shutdown()
@@ -125,9 +128,31 @@ def test_elapsed_budget_rejects_slow_partial_response() -> None:
         assert isinstance(port, int)
         with pytest.raises(ProviderTransportError, match=r"deadline_exceeded|connection_failed"):
             OllamaLocalTransport(port=port).request(
-                b"{}", limits=RequestLimits(timeout_seconds=0.1)
+                b'{"model":"llama3.2:3b"}', limits=RequestLimits(timeout_seconds=0.1)
             )
     finally:
         server.shutdown()
         worker.join(timeout=5)
         server.server_close()
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        b'{"model":"gemma4:cloud","prompt":"private"}',
+        b'{"model":"gpt-oss:20b-cloud"}',
+        b'{"model":"gpt-oss:20b:cloud"}',
+        b'{"model":"gpt-oss:cloud:20b"}',
+        b'{"model":"namespace/model:CLOUD"}',
+    ],
+)
+def test_explicit_cloud_rejected_before_http(payload: bytes) -> None:
+    transport = OllamaLocalTransport()
+    with pytest.raises(ProviderTransportError, match=r"^ollama_cloud_model_rejected$"):
+        transport.request(payload, limits=RequestLimits())
+
+
+@pytest.mark.parametrize("payload", [b"{}", b"[]", b"invalid", b'{"model":null}'])
+def test_invalid_payload_rejected_before_http(payload: bytes) -> None:
+    with pytest.raises(ProviderTransportError, match=r"^ollama_invalid_payload$"):
+        OllamaLocalTransport().request(payload, limits=RequestLimits())
