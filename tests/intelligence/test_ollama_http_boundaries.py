@@ -191,6 +191,11 @@ def test_duplicate_json_keys_rejected_before_http(
     [
         (b'{"models":[]}', "ollama_model_not_verified"),
         (b'{"models":null}', "ollama_invalid_metadata"),
+        (
+            b'{"models":[{"name":"llama3.2:3b","model":"different"}]}',
+            "ollama_invalid_metadata",
+        ),
+        (b"x" * (1024 * 1024 + 1), "provider_response_too_large|ollama_connection_failed"),
         (b'{"models":[],"models":[]}', "ollama_invalid_metadata"),
         (
             b'{"models":[{"name":"llama3.2:3b","remote_host":"https://example.invalid"}]}',
@@ -235,3 +240,39 @@ def test_metadata_rejection_prevents_prompt(metadata: bytes, error: str) -> None
         server.shutdown()
         worker.join(timeout=5)
         server.server_close()
+
+
+def test_metadata_consumes_generation_budget(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = 0.0
+    methods: list[str] = []
+
+    class MetadataResponse:
+        status = 200
+
+        def __enter__(self) -> "MetadataResponse":
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            pass
+
+        def read(self, size: int) -> bytes:
+            nonlocal clock
+            clock = 2.0
+            return b'{"models":[{"name":"llama3.2:3b"}]}'
+
+    def open_metadata(self: object, req: object, *args: object, **kwargs: object) -> MetadataResponse:
+        from urllib.request import Request
+
+        assert isinstance(req, Request)
+        methods.append(req.get_method())
+        assert req.data is None
+        return MetadataResponse()
+
+    monkeypatch.setattr("ares.intelligence.ollama_transport.monotonic", lambda: clock)
+    transport = OllamaLocalTransport()
+    monkeypatch.setattr("urllib.request.OpenerDirector.open", open_metadata)
+    with pytest.raises(ProviderTransportError, match=r"^ollama_deadline_exceeded$"):
+        transport.request(
+            b'{"model":"llama3.2:3b","prompt":"private"}', limits=RequestLimits(timeout_seconds=1)
+        )
+    assert methods == ["GET"]
