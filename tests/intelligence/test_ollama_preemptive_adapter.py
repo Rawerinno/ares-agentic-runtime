@@ -13,7 +13,21 @@ from ares.supervisor import Assessment, Severity
 
 
 class OllamaStub(BaseHTTPRequestHandler):
+    def do_GET(self) -> None:
+        if self.path != "/api/tags":
+            self.send_error(404)
+            return
+        output = b'{"models":[{"name":"stub-model","model":"stub-model"}]}'
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(output)))
+        self.end_headers()
+        self.wfile.write(output)
+
     def do_POST(self) -> None:
+        if self.path != "/api/generate":
+            self.send_error(404)
+            return
         content = {
             "kind": "request_review",
             "rationale": "Request expert review",

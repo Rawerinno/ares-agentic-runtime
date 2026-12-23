@@ -14,6 +14,13 @@ from ares.intelligence.transport import ProviderTransportError, RequestLimits
 class Handler(BaseHTTPRequestHandler):
     scenario: ClassVar[str] = "normal"
 
+    def do_GET(self) -> None:
+        payload = b'{"models":[{"name":"llama3.2:3b","model":"llama3.2:3b"}]}'
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
+
     def do_POST(self) -> None:
         body = b"ok"
         status = 200
@@ -177,3 +184,107 @@ def test_duplicate_json_keys_rejected_before_http(
     monkeypatch.setattr("urllib.request.OpenerDirector.open", unexpected_open)
     with pytest.raises(ProviderTransportError, match=r"^ollama_invalid_payload$"):
         OllamaLocalTransport().request(payload, limits=RequestLimits())
+
+
+@pytest.mark.parametrize(
+    ("metadata", "error"),
+    [
+        (b'{"models":[]}', "ollama_model_not_verified"),
+        (b'{"models":null}', "ollama_invalid_metadata"),
+        (
+            b'{"models":[{"name":"llama3.2:3b","model":"different"}]}',
+            "ollama_invalid_metadata",
+        ),
+        (b"x" * (1024 * 1024 + 1), "provider_response_too_large|ollama_connection_failed"),
+        (b'{"models":[],"models":[]}', "ollama_invalid_metadata"),
+        (
+            b'{"models":[{"name":"llama3.2:3b","remote_host":"https://example.invalid"}]}',
+            "ollama_cloud_model_rejected",
+        ),
+        (
+            b'{"models":[{"name":"llama3.2:3b","remote_model":"remote"}]}',
+            "ollama_cloud_model_rejected",
+        ),
+        (
+            b'{"models":[{"name":"llama3.2:3b"},{"name":"llama3.2:3b"}]}',
+            "ollama_model_not_verified",
+        ),
+    ],
+    ids=[
+        "missing-model",
+        "invalid-model-list",
+        "inconsistent-identity",
+        "oversized-metadata",
+        "duplicate-json-key",
+        "remote-host",
+        "remote-model",
+        "ambiguous-model",
+    ],
+)
+def test_metadata_rejection_prevents_prompt(metadata: bytes, error: str) -> None:
+    posts: list[str] = []
+
+    class MetadataHandler(Handler):
+        def do_GET(self) -> None:
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(metadata)))
+            self.end_headers()
+            self.wfile.write(metadata)
+
+        def do_POST(self) -> None:
+            posts.append(self.path)
+            super().do_POST()
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), MetadataHandler)
+    worker = Thread(target=server.serve_forever, daemon=True)
+    worker.start()
+    try:
+        port = server.server_address[1]
+        assert isinstance(port, int)
+        with pytest.raises(ProviderTransportError, match=error):
+            OllamaLocalTransport(port=port).request(
+                b'{"model":"llama3.2:3b","prompt":"private"}', limits=RequestLimits()
+            )
+        assert not posts
+    finally:
+        server.shutdown()
+        worker.join(timeout=5)
+        server.server_close()
+
+
+def test_metadata_consumes_generation_budget(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = 0.0
+    methods: list[str] = []
+
+    class MetadataResponse:
+        status = 200
+
+        def __enter__(self) -> "MetadataResponse":
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            pass
+
+        def read(self, size: int) -> bytes:
+            nonlocal clock
+            clock = 2.0
+            return b'{"models":[{"name":"llama3.2:3b"}]}'
+
+    def open_metadata(
+        self: object, req: object, *args: object, **kwargs: object
+    ) -> MetadataResponse:
+        from urllib.request import Request
+
+        assert isinstance(req, Request)
+        methods.append(req.get_method())
+        assert req.data is None
+        return MetadataResponse()
+
+    monkeypatch.setattr("ares.intelligence.ollama_transport.monotonic", lambda: clock)
+    transport = OllamaLocalTransport()
+    monkeypatch.setattr("urllib.request.OpenerDirector.open", open_metadata)
+    with pytest.raises(ProviderTransportError, match=r"^ollama_deadline_exceeded$"):
+        transport.request(
+            b'{"model":"llama3.2:3b","prompt":"private"}', limits=RequestLimits(timeout_seconds=1)
+        )
+    assert methods == ["GET"]
