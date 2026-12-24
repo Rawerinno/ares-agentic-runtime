@@ -207,3 +207,9 @@ or nonstandard `NaN`/`Infinity` constants are rejected as invalid JSON.
 Their bounded confusion-matrix category is `unrecognized`. Valid JSON with
 extra fields remains ineligible for acceptance, even if its allowlisted
 follow-up can be counted for diagnostic metrics.
+
+### Evidence task recovery boundary
+
+The SQLite evidence-team store permits explicit recovery only from `failed`.
+Unknown persisted states are rejected without changing the claim or retry count.
+Running claims are not automatically resumed. Device actions remain disabled.
