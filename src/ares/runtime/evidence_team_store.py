@@ -223,7 +223,7 @@ class DurableEvidenceStore:
                     if not isinstance(result, str) or not isinstance(digest, str):
                         raise ValueError("completed evidence task missing report")
                     return _decode_report(result, digest)
-                if not recover or status == "running":
+                if not recover or status != "failed":
                     raise EvidenceTaskConflict("task unfinished; recovery requires failed status")
                 if attempts >= 3:
                     raise EvidenceTaskConflict("evidence task recovery budget exhausted")
